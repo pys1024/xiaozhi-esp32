@@ -53,7 +53,12 @@
 #define DISPLAY_MIRROR_Y true
 
 
-// A MCP Test: Control a lamp
-#define LAMP_GPIO GPIO_NUM_18
+// 4-channel relay outputs. Update these GPIOs to match your relay wiring.
+// Set LIGHT_RELAY_ACTIVE_LEVEL to 0 if your relay module is active-low.
+#define LIGHT_RELAY_ACTIVE_LEVEL      1
+#define BEDROOM_LIGHT_RELAY_GPIO      GPIO_NUM_18
+#define LIVING_ROOM_LIGHT_RELAY_GPIO  GPIO_NUM_17
+#define KITCHEN_LIGHT_RELAY_GPIO      GPIO_NUM_14
+#define STUDY_LIGHT_RELAY_GPIO        GPIO_NUM_13
 
 #endif // _BOARD_CONFIG_H_

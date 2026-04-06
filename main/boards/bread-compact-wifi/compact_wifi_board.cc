@@ -149,7 +149,12 @@ private:
 
     // 物联网初始化，逐步迁移到 MCP 协议
     void InitializeTools() {
-        static LampController lamp(LAMP_GPIO);
+        static MultiLampController lights({
+            {"bedroom", "卧室", BEDROOM_LIGHT_RELAY_GPIO},
+            {"living_room", "客厅", LIVING_ROOM_LIGHT_RELAY_GPIO},
+            {"kitchen", "厨房", KITCHEN_LIGHT_RELAY_GPIO},
+            {"study", "书房", STUDY_LIGHT_RELAY_GPIO},
+        }, LIGHT_RELAY_ACTIVE_LEVEL != 0);
     }
 
 public:
