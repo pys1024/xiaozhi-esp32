@@ -2,6 +2,7 @@
 #define _BOARD_CONFIG_H_
 
 #include <driver/gpio.h>
+#include <driver/uart.h>
 
 #define AUDIO_INPUT_SAMPLE_RATE  16000
 #define AUDIO_OUTPUT_SAMPLE_RATE 24000
@@ -311,7 +312,9 @@
 #define STUDY_LIGHT_RELAY_GPIO        GPIO_NUM_14
 
 // Smart home demo peripherals.
-#define DHT11_DATA_GPIO               GPIO_NUM_15
+#define DHT11_UART_NUM                UART_NUM_1
+#define DHT11_UART_TX_GPIO            GPIO_NUM_4
+#define DHT11_UART_RX_GPIO            GPIO_NUM_5
 #define CURTAIN_SERVO_GPIO            GPIO_NUM_16
 #define CURTAIN_SERVO_CLOSED_ANGLE    0
 #define CURTAIN_SERVO_OPEN_ANGLE      90

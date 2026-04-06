@@ -165,7 +165,8 @@ private:
         }
 
         if (smart_home_ == nullptr) {
-            smart_home_ = new SmartHomeDemoController(DHT11_DATA_GPIO, sensor_i2c_bus_, BMP180_I2C_ADDRESS,
+            smart_home_ = new SmartHomeDemoController(DHT11_UART_NUM, DHT11_UART_TX_GPIO, DHT11_UART_RX_GPIO,
+                sensor_i2c_bus_, BMP180_I2C_ADDRESS,
                 CURTAIN_SERVO_GPIO, CURTAIN_SERVO_CLOSED_ANGLE, CURTAIN_SERVO_OPEN_ANGLE);
         }
     }

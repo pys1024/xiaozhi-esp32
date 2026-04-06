@@ -2,12 +2,14 @@
 #define SMART_HOME_DEMO_CONTROLLER_H
 
 #include <cstdint>
+#include <cstdio>
 #include <stdexcept>
 #include <string>
 
 #include <driver/gpio.h>
 #include <driver/i2c_master.h>
 #include <driver/ledc.h>
+#include <driver/uart.h>
 #include <esp_err.h>
 #include <esp_log.h>
 #include <esp_timer.h>
@@ -18,76 +20,88 @@
 
 class Dht11Sensor {
 private:
-    gpio_num_t gpio_num_;
+    uart_port_t uart_num_;
+    gpio_num_t tx_gpio_num_;
+    gpio_num_t rx_gpio_num_;
     bool cache_valid_ = false;
     float last_temperature_c_ = 0.0f;
     float last_humidity_percent_ = 0.0f;
     int64_t last_read_time_us_ = 0;
 
     static constexpr int64_t kMinimumReadIntervalUs = 2000000;
+    static constexpr int kRxBufferSize = 256;
 
-    static void BusyWaitUs(uint32_t delay_us) {
-        int64_t start = esp_timer_get_time();
-        while ((esp_timer_get_time() - start) < delay_us) {
+    bool ReadReply(std::string& reply, uint32_t timeout_ms) {
+        uint8_t buffer[kRxBufferSize] = {0};
+        int len = uart_read_bytes(uart_num_, buffer, sizeof(buffer) - 1, pdMS_TO_TICKS(timeout_ms));
+        if (len <= 0) {
+            return false;
         }
+        buffer[len] = 0;
+        reply.assign(reinterpret_cast<const char*>(buffer), len);
+        return true;
     }
 
-    bool WaitWhileLevel(int level, int timeout_us) const {
-        int64_t start = esp_timer_get_time();
-        while (gpio_get_level(gpio_num_) == level) {
-            if ((esp_timer_get_time() - start) > timeout_us) {
-                return false;
-            }
+    bool ParseReply(const std::string& reply, float& temperature_c, float& humidity_percent) {
+        float humidity = 0.0f;
+        float temperature = 0.0f;
+
+        if (std::sscanf(reply.c_str(), "R:%fRH %fC", &humidity, &temperature) == 2 ||
+            std::sscanf(reply.c_str(), "R:%fRH%fC", &humidity, &temperature) == 2) {
+            humidity_percent = humidity;
+            temperature_c = temperature;
+            return true;
         }
-        return true;
+
+        auto marker = reply.find("R:");
+        if (marker == std::string::npos) {
+            return false;
+        }
+
+        std::string payload = reply.substr(marker);
+        if (std::sscanf(payload.c_str(), "R:%fRH %fC", &humidity, &temperature) == 2 ||
+            std::sscanf(payload.c_str(), "R:%fRH%fC", &humidity, &temperature) == 2) {
+            humidity_percent = humidity;
+            temperature_c = temperature;
+            return true;
+        }
+        return false;
     }
 
     bool ReadOnce(float& temperature_c, float& humidity_percent) {
-        uint8_t data[5] = {0};
+        static const char* kReadCommand = "Read\r\n";
+        std::string reply;
 
-        gpio_set_direction(gpio_num_, GPIO_MODE_OUTPUT);
-        gpio_set_level(gpio_num_, 0);
-        vTaskDelay(pdMS_TO_TICKS(20));
-        gpio_set_level(gpio_num_, 1);
-        BusyWaitUs(40);
-        gpio_set_direction(gpio_num_, GPIO_MODE_INPUT);
-        gpio_set_pull_mode(gpio_num_, GPIO_PULLUP_ONLY);
-
-        if (!WaitWhileLevel(1, 100) || !WaitWhileLevel(0, 100) || !WaitWhileLevel(1, 100)) {
+        uart_flush_input(uart_num_);
+        uart_write_bytes(uart_num_, kReadCommand, 6);
+        if (!ReadReply(reply, 300)) {
             return false;
         }
 
-        for (int bit = 0; bit < 40; ++bit) {
-            if (!WaitWhileLevel(0, 70)) {
-                return false;
-            }
-
-            int64_t high_start = esp_timer_get_time();
-            if (!WaitWhileLevel(1, 100)) {
-                return false;
-            }
-
-            data[bit / 8] <<= 1;
-            if ((esp_timer_get_time() - high_start) > 40) {
-                data[bit / 8] |= 0x01;
-            }
-        }
-
-        uint8_t checksum = static_cast<uint8_t>(data[0] + data[1] + data[2] + data[3]);
-        if (checksum != data[4]) {
-            return false;
-        }
-
-        humidity_percent = static_cast<float>(data[0]) + static_cast<float>(data[1]) * 0.1f;
-        temperature_c = static_cast<float>(data[2]) + static_cast<float>(data[3]) * 0.1f;
-        return true;
+        return ParseReply(reply, temperature_c, humidity_percent);
     }
 
 public:
-    explicit Dht11Sensor(gpio_num_t gpio_num) : gpio_num_(gpio_num) {
-        gpio_reset_pin(gpio_num_);
-        gpio_set_direction(gpio_num_, GPIO_MODE_INPUT);
-        gpio_set_pull_mode(gpio_num_, GPIO_PULLUP_ONLY);
+    Dht11Sensor(uart_port_t uart_num, gpio_num_t tx_gpio_num, gpio_num_t rx_gpio_num)
+        : uart_num_(uart_num), tx_gpio_num_(tx_gpio_num), rx_gpio_num_(rx_gpio_num) {
+        uart_config_t uart_config = {
+            .baud_rate = 9600,
+            .data_bits = UART_DATA_8_BITS,
+            .parity = UART_PARITY_DISABLE,
+            .stop_bits = UART_STOP_BITS_1,
+            .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+            .source_clk = UART_SCLK_DEFAULT,
+        };
+
+        ESP_ERROR_CHECK(uart_driver_install(uart_num_, kRxBufferSize, 0, 0, nullptr, 0));
+        ESP_ERROR_CHECK(uart_param_config(uart_num_, &uart_config));
+        ESP_ERROR_CHECK(uart_set_pin(uart_num_, tx_gpio_num_, rx_gpio_num_, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+
+        static const char* kManualModeCommand = "Hand\r\n";
+        uart_flush_input(uart_num_);
+        uart_write_bytes(uart_num_, kManualModeCommand, 6);
+        vTaskDelay(pdMS_TO_TICKS(50));
+        uart_flush_input(uart_num_);
     }
 
     bool Read(float& temperature_c, float& humidity_percent) {
@@ -468,9 +482,10 @@ private:
     }
 
 public:
-    SmartHomeDemoController(gpio_num_t dht11_gpio, i2c_master_bus_handle_t sensor_i2c_bus, uint8_t bmp180_address,
+    SmartHomeDemoController(uart_port_t dht11_uart_num, gpio_num_t dht11_uart_tx_gpio, gpio_num_t dht11_uart_rx_gpio,
+        i2c_master_bus_handle_t sensor_i2c_bus, uint8_t bmp180_address,
         gpio_num_t curtain_servo_gpio, int curtain_closed_angle, int curtain_open_angle)
-        : dht11_sensor_(dht11_gpio),
+        : dht11_sensor_(dht11_uart_num, dht11_uart_tx_gpio, dht11_uart_rx_gpio),
           bmp180_sensor_(sensor_i2c_bus, bmp180_address),
           curtain_servo_(curtain_servo_gpio, curtain_closed_angle, curtain_open_angle) {
         auto& mcp_server = McpServer::GetInstance();
