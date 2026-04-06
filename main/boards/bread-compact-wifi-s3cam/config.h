@@ -22,7 +22,7 @@
 
 #define AUDIO_I2S_GPIO_WS GPIO_NUM_4
 #define AUDIO_I2S_GPIO_BCLK GPIO_NUM_5
-#define AUDIO_I2S_GPIO_DIN  GPIO_NUM_6
+#define AUDIO_I2S_GPIO_DIN  GPIO_NUM_6G
 #define AUDIO_I2S_GPIO_DOUT GPIO_NUM_7
 
 #endif
@@ -304,10 +304,19 @@
 
 // 4-channel relay outputs. This configuration assumes the onboard camera hardware is disconnected.
 // Set LIGHT_RELAY_ACTIVE_LEVEL to 0 if your relay module is active-low.
-#define LIGHT_RELAY_ACTIVE_LEVEL      1
+#define LIGHT_RELAY_ACTIVE_LEVEL      0
 #define BEDROOM_LIGHT_RELAY_GPIO      GPIO_NUM_11
 #define LIVING_ROOM_LIGHT_RELAY_GPIO  GPIO_NUM_12
 #define KITCHEN_LIGHT_RELAY_GPIO      GPIO_NUM_13
 #define STUDY_LIGHT_RELAY_GPIO        GPIO_NUM_14
+
+// Smart home demo peripherals.
+#define DHT11_DATA_GPIO               GPIO_NUM_15
+#define CURTAIN_SERVO_GPIO            GPIO_NUM_16
+#define CURTAIN_SERVO_CLOSED_ANGLE    0
+#define CURTAIN_SERVO_OPEN_ANGLE      90
+#define SENSOR_I2C_SDA_PIN            GPIO_NUM_17
+#define SENSOR_I2C_SCL_PIN            GPIO_NUM_18
+#define BMP180_I2C_ADDRESS            0x77
 
 #endif // _BOARD_CONFIG_H_

@@ -7,6 +7,7 @@
 #include "config.h"
 #include "mcp_server.h"
 #include "lamp_controller.h"
+#include "smart_home_demo_controller.h"
 #include "led/single_led.h"
 
 #include <esp_log.h>
@@ -61,7 +62,7 @@ static const gc9a01_lcd_init_cmd_t gc9107_lcd_init_cmds[] = {
 
 class CompactWifiBoardS3Cam : public WifiBoard {
 private:
- 
+    i2c_master_bus_handle_t sensor_i2c_bus_ = nullptr;
     Button boot_button_;
     LcdDisplay* display_;
 
@@ -133,6 +134,22 @@ private:
         });
     }
 
+    void InitializeSensorI2c() {
+        i2c_master_bus_config_t i2c_bus_cfg = {
+            .i2c_port = (i2c_port_t)0,
+            .sda_io_num = SENSOR_I2C_SDA_PIN,
+            .scl_io_num = SENSOR_I2C_SCL_PIN,
+            .clk_source = I2C_CLK_SRC_DEFAULT,
+            .glitch_ignore_cnt = 7,
+            .intr_priority = 0,
+            .trans_queue_depth = 0,
+            .flags = {
+                .enable_internal_pullup = 1,
+            },
+        };
+        ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_bus_cfg, &sensor_i2c_bus_));
+    }
+
     void InitializeTools() {
         static MultiLampController lights({
             {"bedroom", "卧室", BEDROOM_LIGHT_RELAY_GPIO},
@@ -140,6 +157,8 @@ private:
             {"kitchen", "厨房", KITCHEN_LIGHT_RELAY_GPIO},
             {"study", "书房", STUDY_LIGHT_RELAY_GPIO},
         }, LIGHT_RELAY_ACTIVE_LEVEL != 0);
+        static SmartHomeDemoController smart_home(DHT11_DATA_GPIO, sensor_i2c_bus_, BMP180_I2C_ADDRESS,
+            CURTAIN_SERVO_GPIO, CURTAIN_SERVO_CLOSED_ANGLE, CURTAIN_SERVO_OPEN_ANGLE);
     }
 
 public:
@@ -148,6 +167,7 @@ public:
         InitializeSpi();
         InitializeLcdDisplay();
         InitializeButtons();
+        InitializeSensorI2c();
         InitializeTools();
         if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
             GetBacklight()->RestoreBrightness();
