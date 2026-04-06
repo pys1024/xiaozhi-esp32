@@ -165,6 +165,15 @@ private:
         });
     }
 
+    void InitializeTools() {
+        static MultiLampController lights({
+            {"bedroom", "卧室", BEDROOM_LIGHT_RELAY_GPIO},
+            {"living_room", "客厅", LIVING_ROOM_LIGHT_RELAY_GPIO},
+            {"kitchen", "厨房", KITCHEN_LIGHT_RELAY_GPIO},
+            {"study", "书房", STUDY_LIGHT_RELAY_GPIO},
+        }, LIGHT_RELAY_ACTIVE_LEVEL != 0);
+    }
+
 public:
     CompactWifiBoardS3Cam() :
         boot_button_(BOOT_BUTTON_GPIO) {
@@ -172,6 +181,7 @@ public:
         InitializeLcdDisplay();
         InitializeButtons();
         InitializeCamera();
+        InitializeTools();
         if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
             GetBacklight()->RestoreBrightness();
         }

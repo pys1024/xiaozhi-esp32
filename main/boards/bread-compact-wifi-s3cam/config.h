@@ -302,7 +302,12 @@
 #endif
 
 
-// A MCP Test: Control a lamp
-#define LAMP_GPIO GPIO_NUM_14
+// 4-channel relay outputs. Keep them away from camera/audio/display pins.
+// Set LIGHT_RELAY_ACTIVE_LEVEL to 0 if your relay module is active-low.
+#define LIGHT_RELAY_ACTIVE_LEVEL      1
+#define BEDROOM_LIGHT_RELAY_GPIO      GPIO_NUM_14
+#define LIVING_ROOM_LIGHT_RELAY_GPIO  GPIO_NUM_3
+#define KITCHEN_LIGHT_RELAY_GPIO      GPIO_NUM_35
+#define STUDY_LIGHT_RELAY_GPIO        GPIO_NUM_36
 
 #endif // _BOARD_CONFIG_H_
