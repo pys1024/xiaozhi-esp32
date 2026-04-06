@@ -302,12 +302,12 @@
 #endif
 
 
-// 4-channel relay outputs. Keep them away from camera/audio/display pins.
+// 4-channel relay outputs. This configuration assumes the onboard camera hardware is disconnected.
 // Set LIGHT_RELAY_ACTIVE_LEVEL to 0 if your relay module is active-low.
 #define LIGHT_RELAY_ACTIVE_LEVEL      1
-#define BEDROOM_LIGHT_RELAY_GPIO      GPIO_NUM_14
-#define LIVING_ROOM_LIGHT_RELAY_GPIO  GPIO_NUM_3
-#define KITCHEN_LIGHT_RELAY_GPIO      GPIO_NUM_35
-#define STUDY_LIGHT_RELAY_GPIO        GPIO_NUM_36
+#define BEDROOM_LIGHT_RELAY_GPIO      GPIO_NUM_11
+#define LIVING_ROOM_LIGHT_RELAY_GPIO  GPIO_NUM_12
+#define KITCHEN_LIGHT_RELAY_GPIO      GPIO_NUM_13
+#define STUDY_LIGHT_RELAY_GPIO        GPIO_NUM_14
 
 #endif // _BOARD_CONFIG_H_
