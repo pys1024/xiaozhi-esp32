@@ -262,6 +262,14 @@ public:
                 return true;
             });
     }
+
+    cJSON* GetState(const std::string& room_name = "all") {
+        return GetStateJson(room_name);
+    }
+
+    void SetRoomPower(const std::string& room_name, bool on) {
+        SetPower(room_name, on);
+    }
 };
 
 #endif // __LAMP_CONTROLLER_H__

@@ -451,6 +451,22 @@ private:
         return json;
     }
 
+    cJSON* BuildEnvironmentStateJson() {
+        float temperature_c = 0.0f;
+        float humidity_percent = 0.0f;
+        float pressure_temperature_c = 0.0f;
+        int pressure_pa = 0;
+
+        if (!ReadTemperatureHumidity(temperature_c, humidity_percent)) {
+            throw std::runtime_error("Failed to read DHT11 temperature and humidity");
+        }
+        if (!ReadPressure(pressure_temperature_c, pressure_pa)) {
+            throw std::runtime_error("Failed to read BMP180 pressure");
+        }
+
+        return BuildEnvironmentJson(temperature_c, humidity_percent, pressure_pa, pressure_temperature_c);
+    }
+
 public:
     SmartHomeDemoController(gpio_num_t dht11_gpio, i2c_master_bus_handle_t sensor_i2c_bus, uint8_t bmp180_address,
         gpio_num_t curtain_servo_gpio, int curtain_closed_angle, int curtain_open_angle)
@@ -466,7 +482,7 @@ public:
             [this](const PropertyList&) -> ReturnValue {
                 float temperature_c = 0.0f;
                 float humidity_percent = 0.0f;
-                if (!dht11_sensor_.Read(temperature_c, humidity_percent)) {
+                if (!ReadTemperatureHumidity(temperature_c, humidity_percent)) {
                     throw std::runtime_error("Failed to read DHT11 temperature and humidity");
                 }
                 return BuildTemperatureHumidityJson(temperature_c, humidity_percent);
@@ -479,7 +495,7 @@ public:
             [this](const PropertyList&) -> ReturnValue {
                 float temperature_c = 0.0f;
                 int pressure_pa = 0;
-                if (!bmp180_sensor_.Read(temperature_c, pressure_pa)) {
+                if (!ReadPressure(temperature_c, pressure_pa)) {
                     throw std::runtime_error("Failed to read BMP180 pressure");
                 }
                 return BuildPressureJson(temperature_c, pressure_pa);
@@ -490,17 +506,7 @@ public:
             "读取当前环境数据，包括温度、湿度和大气压。当用户询问当前环境情况时调用。",
             PropertyList(),
             [this](const PropertyList&) -> ReturnValue {
-                float temperature_c = 0.0f;
-                float humidity_percent = 0.0f;
-                float pressure_temperature_c = 0.0f;
-                int pressure_pa = 0;
-                if (!dht11_sensor_.Read(temperature_c, humidity_percent)) {
-                    throw std::runtime_error("Failed to read DHT11 temperature and humidity");
-                }
-                if (!bmp180_sensor_.Read(pressure_temperature_c, pressure_pa)) {
-                    throw std::runtime_error("Failed to read BMP180 pressure");
-                }
-                return BuildEnvironmentJson(temperature_c, humidity_percent, pressure_pa, pressure_temperature_c);
+                return BuildEnvironmentStateJson();
             });
 
         mcp_server.AddTool(
@@ -508,7 +514,7 @@ public:
             "获取当前窗帘开合状态和舵机角度。",
             PropertyList(),
             [this](const PropertyList&) -> ReturnValue {
-                return BuildCurtainJson();
+                return GetCurtainStateJson();
             });
 
         mcp_server.AddTool(
@@ -516,8 +522,7 @@ public:
             "打开窗帘，把窗帘转到打开位置。当用户说‘打开窗帘’、‘把窗帘拉开’时调用。",
             PropertyList(),
             [this](const PropertyList&) -> ReturnValue {
-                curtain_servo_.Open();
-                return BuildCurtainJson();
+                return OpenCurtain();
             });
 
         mcp_server.AddTool(
@@ -525,8 +530,7 @@ public:
             "关闭窗帘，把窗帘转到关闭位置。当用户说‘关闭窗帘’、‘把窗帘关上’时调用。",
             PropertyList(),
             [this](const PropertyList&) -> ReturnValue {
-                curtain_servo_.Close();
-                return BuildCurtainJson();
+                return CloseCurtain();
             });
 
         mcp_server.AddTool(
@@ -534,9 +538,39 @@ public:
             "设置窗帘开合百分比，0 表示全关，100 表示全开。比如用户说‘把窗帘打开到一半’时可设置为 50。",
             PropertyList({Property("position", kPropertyTypeInteger, 0, 100)}),
             [this](const PropertyList& properties) -> ReturnValue {
-                curtain_servo_.SetPositionPercent(properties["position"].value<int>());
-                return BuildCurtainJson();
+                return SetCurtainPosition(properties["position"].value<int>());
             });
+    }
+
+    bool ReadTemperatureHumidity(float& temperature_c, float& humidity_percent) {
+        return dht11_sensor_.Read(temperature_c, humidity_percent);
+    }
+
+    bool ReadPressure(float& temperature_c, int& pressure_pa) {
+        return bmp180_sensor_.Read(temperature_c, pressure_pa);
+    }
+
+    cJSON* GetEnvironmentJson() {
+        return BuildEnvironmentStateJson();
+    }
+
+    cJSON* GetCurtainStateJson() {
+        return BuildCurtainJson();
+    }
+
+    cJSON* OpenCurtain() {
+        curtain_servo_.Open();
+        return BuildCurtainJson();
+    }
+
+    cJSON* CloseCurtain() {
+        curtain_servo_.Close();
+        return BuildCurtainJson();
+    }
+
+    cJSON* SetCurtainPosition(int position_percent) {
+        curtain_servo_.SetPositionPercent(position_percent);
+        return BuildCurtainJson();
     }
 };
 

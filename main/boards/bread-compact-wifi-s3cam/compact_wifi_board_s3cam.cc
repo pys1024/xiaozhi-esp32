@@ -8,6 +8,7 @@
 #include "mcp_server.h"
 #include "lamp_controller.h"
 #include "smart_home_demo_controller.h"
+#include "smart_home_demo_web_server.h"
 #include "led/single_led.h"
 
 #include <esp_log.h>
@@ -65,6 +66,9 @@ private:
     i2c_master_bus_handle_t sensor_i2c_bus_ = nullptr;
     Button boot_button_;
     LcdDisplay* display_;
+    MultiLampController* lights_ = nullptr;
+    SmartHomeDemoController* smart_home_ = nullptr;
+    SmartHomeDemoWebServer* web_server_ = nullptr;
 
     void InitializeSpi() {
         spi_bus_config_t buscfg = {};
@@ -151,14 +155,35 @@ private:
     }
 
     void InitializeTools() {
-        static MultiLampController lights({
-            {"bedroom", "卧室", BEDROOM_LIGHT_RELAY_GPIO},
-            {"living_room", "客厅", LIVING_ROOM_LIGHT_RELAY_GPIO},
-            {"kitchen", "厨房", KITCHEN_LIGHT_RELAY_GPIO},
-            {"study", "书房", STUDY_LIGHT_RELAY_GPIO},
-        }, LIGHT_RELAY_ACTIVE_LEVEL != 0);
-        static SmartHomeDemoController smart_home(DHT11_DATA_GPIO, sensor_i2c_bus_, BMP180_I2C_ADDRESS,
-            CURTAIN_SERVO_GPIO, CURTAIN_SERVO_CLOSED_ANGLE, CURTAIN_SERVO_OPEN_ANGLE);
+        if (lights_ == nullptr) {
+            lights_ = new MultiLampController({
+                {"bedroom", "卧室", BEDROOM_LIGHT_RELAY_GPIO},
+                {"living_room", "客厅", LIVING_ROOM_LIGHT_RELAY_GPIO},
+                {"kitchen", "厨房", KITCHEN_LIGHT_RELAY_GPIO},
+                {"study", "书房", STUDY_LIGHT_RELAY_GPIO},
+            }, LIGHT_RELAY_ACTIVE_LEVEL != 0);
+        }
+
+        if (smart_home_ == nullptr) {
+            smart_home_ = new SmartHomeDemoController(DHT11_DATA_GPIO, sensor_i2c_bus_, BMP180_I2C_ADDRESS,
+                CURTAIN_SERVO_GPIO, CURTAIN_SERVO_CLOSED_ANGLE, CURTAIN_SERVO_OPEN_ANGLE);
+        }
+    }
+
+    void InitializeWebServer() {
+        if (web_server_ != nullptr || lights_ == nullptr || smart_home_ == nullptr) {
+            return;
+        }
+
+        web_server_ = new SmartHomeDemoWebServer(lights_, smart_home_);
+        if (!web_server_->Start(8080)) {
+            delete web_server_;
+            web_server_ = nullptr;
+            ESP_LOGE(TAG, "Failed to start smart home web server");
+            return;
+        }
+
+        ESP_LOGI(TAG, "Smart home web server started on port 8080");
     }
 
 public:
@@ -173,6 +198,12 @@ public:
             GetBacklight()->RestoreBrightness();
         }
         
+    }
+
+    void StartNetwork() override {
+        WifiBoard::StartNetwork();
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        InitializeWebServer();
     }
 
     virtual Led* GetLed() override {
