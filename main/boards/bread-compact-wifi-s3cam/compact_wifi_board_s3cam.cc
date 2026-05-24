@@ -5,9 +5,8 @@
 #include "application.h"
 #include "button.h"
 #include "config.h"
+#include "forklift_controller.h"
 #include "mcp_server.h"
-#include "lamp_controller.h"
-#include "led/single_led.h"
 #include "esp32_camera.h"
 
 #include <esp_log.h>
@@ -66,6 +65,7 @@ private:
     Button boot_button_;
     LcdDisplay* display_;
     Esp32Camera* camera_;
+    ForkliftController* forklift_controller_ = nullptr;
 
     void InitializeSpi() {
         spi_bus_config_t buscfg = {};
@@ -152,6 +152,8 @@ private:
         config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
         camera_ = new Esp32Camera(config);
         camera_->SetHMirror(false);
+         camera_->SetVFlip(1);//OV3360设置为1
+
     }
 
     void InitializeButtons() {
@@ -172,14 +174,19 @@ public:
         InitializeLcdDisplay();
         InitializeButtons();
         InitializeCamera();
+        forklift_controller_ = new ForkliftController();
         if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
             GetBacklight()->RestoreBrightness();
         }
         
     }
 
+    virtual ~CompactWifiBoardS3Cam() override {
+        delete forklift_controller_;
+    }
+
     virtual Led* GetLed() override {
-        static SingleLed led(BUILTIN_LED_GPIO);
+        static NoLed led;
         return &led;
     }
 
@@ -208,6 +215,26 @@ public:
 
     virtual Camera* GetCamera() override {
         return camera_;
+    }
+
+    virtual std::string GetDeviceStatusJson() override {
+        std::string status = WifiBoard::GetDeviceStatusJson();
+        cJSON* root = cJSON_Parse(status.c_str());
+        if (root == nullptr) {
+            return status;
+        }
+
+        if (forklift_controller_ != nullptr) {
+            cJSON_AddItemToObject(root, "forklift", forklift_controller_->GetStatusJson());
+        }
+
+        char* json_str = cJSON_PrintUnformatted(root);
+        std::string result = json_str != nullptr ? json_str : status;
+        if (json_str != nullptr) {
+            cJSON_free(json_str);
+        }
+        cJSON_Delete(root);
+        return result;
     }
 };
 

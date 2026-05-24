@@ -28,7 +28,7 @@
 #endif
 
 
-#define BUILTIN_LED_GPIO        GPIO_NUM_48
+#define BUILTIN_LED_GPIO        GPIO_NUM_NC
 #define BOOT_BUTTON_GPIO        GPIO_NUM_0
 #define TOUCH_BUTTON_GPIO       GPIO_NUM_NC
 #define VOLUME_UP_BUTTON_GPIO   GPIO_NUM_NC
@@ -272,6 +272,7 @@
 #define DISPLAY_SPI_MODE 0
 #endif
 
+
 #ifdef CONFIG_LCD_GC9A01_240X240
 #define LCD_TYPE_GC9A01_SERIAL
 #define DISPLAY_WIDTH   240
@@ -302,7 +303,14 @@
 #endif
 
 
-// A MCP Test: Control a lamp
-#define LAMP_GPIO GPIO_NUM_14
+// Forklift control GPIO allocation.
+// GPIO48 is repurposed from the onboard RGB LED, so the status LED is disabled.
+// GPIO3 and GPIO46 are strapping pins, keep the external driver side high impedance during boot.
+#define FORKLIFT_LEFT_TRACK_FORWARD_GPIO   GPIO_NUM_14
+#define FORKLIFT_LEFT_TRACK_REVERSE_GPIO   GPIO_NUM_3
+#define FORKLIFT_RIGHT_TRACK_FORWARD_GPIO  GPIO_NUM_44
+#define FORKLIFT_RIGHT_TRACK_REVERSE_GPIO  GPIO_NUM_46
+#define FORKLIFT_SHOVEL_SERVO_GPIO         GPIO_NUM_48
+#define FORKLIFT_SHOVEL_SERVO_INVERT_DIRECTION false
 
 #endif // _BOARD_CONFIG_H_

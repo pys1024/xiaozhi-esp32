@@ -61,6 +61,7 @@ xiaozhi-esp32/
 - [custom-board.md](./custom-board.md): 新板卡适配方式
 - [mcp-protocol.md](./mcp-protocol.md): MCP 交互流程
 - [mcp-usage.md](./mcp-usage.md): MCP 实际使用说明
+- [forklift-control-bread-compact-wifi-cam.md](./forklift-control-bread-compact-wifi-cam.md): WiFi CAM 板型铲车控制扩展示例
 - [websocket.md](./websocket.md): WebSocket 协议说明
 - [mqtt-udp.md](./mqtt-udp.md): MQTT+UDP 混合协议说明
 
