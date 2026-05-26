@@ -82,6 +82,72 @@ int ClampSignedPercent(int speed) {
     return speed;
 }
 
+int TrackMinPwmPercent() {
+    constexpr int raw_threshold = FORKLIFT_TRACK_MIN_PWM_PERCENT;
+    if (raw_threshold < 0) {
+        return 0;
+    }
+    if (raw_threshold > 100) {
+        return 100;
+    }
+    return raw_threshold;
+}
+
+int NormalizeTrackSpeed(int speed) {
+    speed = ClampSignedPercent(speed);
+    if (speed == 0) {
+        return 0;
+    }
+
+    const int min_threshold = TrackMinPwmPercent();
+    if (speed > 0 && speed < min_threshold) {
+        return min_threshold;
+    }
+    if (speed < 0 && -speed < min_threshold) {
+        return -min_threshold;
+    }
+    return speed;
+}
+
+int ShovelMinSpeedPercent() {
+    constexpr int raw_threshold = FORKLIFT_SHOVEL_MIN_SPEED_PERCENT;
+    if (raw_threshold < 0) {
+        return 0;
+    }
+    if (raw_threshold > 100) {
+        return 100;
+    }
+    return raw_threshold;
+}
+
+int NormalizeShovelSpeed(int speed) {
+    speed = ClampSignedPercent(speed);
+    if (speed == 0) {
+        return 0;
+    }
+
+    const int min_threshold = ShovelMinSpeedPercent();
+    if (speed > 0 && speed < min_threshold) {
+        return min_threshold;
+    }
+    if (speed < 0 && -speed < min_threshold) {
+        return -min_threshold;
+    }
+    return speed;
+}
+
+int ClampDurationMs(int duration_ms);
+
+int ShovelNudgeSpeedPercent() {
+    constexpr int raw_speed = FORKLIFT_SHOVEL_NUDGE_SPEED_PERCENT;
+    return NormalizeShovelSpeed(raw_speed);
+}
+
+int ShovelNudgeDurationMs() {
+    constexpr int raw_duration = FORKLIFT_SHOVEL_NUDGE_DURATION_MS;
+    return ClampDurationMs(raw_duration);
+}
+
 int ClampDurationMs(int duration_ms) {
     if (duration_ms < 0) {
         return 0;
@@ -268,7 +334,7 @@ void ForkliftController::RegisterMcpTools() {
         });
 
     mcp_server.AddTool("self.forklift.drive",
-        "控制铲车运动方向。direction 可选 forward、backward、turn_left、turn_right、stop。默认使用短时动作，避免持续运动。",
+        "控制铲车运动方向。direction 可选 forward、backward、turn_left、turn_right、stop。默认使用短时动作，避免持续运动。为防止履带电机低占空比不转动，所有非零速度都会自动提升到板级最小 PWM 阈值。",
         PropertyList({
             Property("direction", kPropertyTypeString),
             Property("speed", kPropertyTypeInteger, 60, 0, 100),
@@ -284,7 +350,7 @@ void ForkliftController::RegisterMcpTools() {
         });
 
     mcp_server.AddTool("self.forklift.set_tracks",
-        "直接控制左右履带。left_speed 和 right_speed 范围是 -100 到 100，正数前进，负数后退，0 停止。",
+        "直接控制左右履带。left_speed 和 right_speed 范围是 -100 到 100，正数前进，负数后退，0 停止。为防止电机低占空比不转动，所有非零速度都会自动提升到板级最小 PWM 阈值。",
         PropertyList({
             Property("left_speed", kPropertyTypeInteger, -100, 100),
             Property("right_speed", kPropertyTypeInteger, -100, 100),
@@ -299,7 +365,7 @@ void ForkliftController::RegisterMcpTools() {
         });
 
     mcp_server.AddTool("self.forklift.set_shovel",
-        "控制前铲。direction 可选 up、down、stop。当前使用 360 度连续舵机，没有位置反馈，默认只转动一小段时间后自动停止。",
+        "控制前铲。direction 可选 up、down、stop。当前使用 360 度连续舵机，没有位置反馈，默认只转动一小段时间后自动停止。为防止舵机低速时不动作，所有非零速度都会自动提升到板级最小转速阈值。",
         PropertyList({
             Property("direction", kPropertyTypeString),
             Property("speed", kPropertyTypeInteger, 60, 0, 100),
@@ -311,6 +377,18 @@ void ForkliftController::RegisterMcpTools() {
             int duration_ms = properties["duration_ms"].value<int>();
             int shovel_speed = ShovelDirectionToSpeed(direction, speed);
             SetShovel(shovel_speed, direction == "stop" ? 0 : duration_ms);
+            return GetStatusJson();
+        });
+
+    mcp_server.AddTool("self.forklift.nudge_shovel",
+        "让前铲小幅点动一次。适用于用户说抬一点点、降一点点、稍微抬高一点、稍微放低一点。direction 可选 up 或 down。速度和持续时间使用板级预置参数。",
+        PropertyList({
+            Property("direction", kPropertyTypeString)
+        }),
+        [this](const PropertyList& properties) -> ReturnValue {
+            auto direction = properties["direction"].value<std::string>();
+            int shovel_speed = ShovelDirectionToSpeed(direction, ShovelNudgeSpeedPercent());
+            SetShovel(shovel_speed, ShovelNudgeDurationMs());
             return GetStatusJson();
         });
 
@@ -349,8 +427,8 @@ void ForkliftController::SetTracks(int left_speed, int right_speed, int duration
     std::lock_guard<std::mutex> lock(mutex_);
 
     StopTimer(drive_stop_timer_);
-    left_speed_ = ClampSignedPercent(left_speed);
-    right_speed_ = ClampSignedPercent(right_speed);
+    left_speed_ = NormalizeTrackSpeed(left_speed);
+    right_speed_ = NormalizeTrackSpeed(right_speed);
     SetTrackMotorSpeed(*left_motor_, left_speed_);
     SetTrackMotorSpeed(*right_motor_, right_speed_);
 
@@ -376,7 +454,7 @@ void ForkliftController::SetShovel(int speed, int duration_ms) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     StopTimer(shovel_stop_timer_);
-    shovel_speed_ = ClampSignedPercent(speed);
+    shovel_speed_ = NormalizeShovelSpeed(speed);
     ledc_set_duty(kLedcMode, LEDC_CHANNEL_5, ServoSpeedToDuty(shovel_speed_));
     ledc_update_duty(kLedcMode, LEDC_CHANNEL_5);
 

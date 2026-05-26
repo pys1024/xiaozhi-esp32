@@ -305,12 +305,17 @@
 
 // Forklift control GPIO allocation.
 // GPIO48 is repurposed from the onboard RGB LED, so the status LED is disabled.
-// GPIO3 and GPIO46 are strapping pins, keep the external driver side high impedance during boot.
+// GPIO43 is UART0 TX, it will toggle during boot/log output.
+// GPIO46 is a strapping pin, keep the external driver side high impedance during boot.
 #define FORKLIFT_LEFT_TRACK_FORWARD_GPIO   GPIO_NUM_14
-#define FORKLIFT_LEFT_TRACK_REVERSE_GPIO   GPIO_NUM_3
+#define FORKLIFT_LEFT_TRACK_REVERSE_GPIO   GPIO_NUM_43
 #define FORKLIFT_RIGHT_TRACK_FORWARD_GPIO  GPIO_NUM_44
 #define FORKLIFT_RIGHT_TRACK_REVERSE_GPIO  GPIO_NUM_46
 #define FORKLIFT_SHOVEL_SERVO_GPIO         GPIO_NUM_48
+#define FORKLIFT_TRACK_MIN_PWM_PERCENT     35
+#define FORKLIFT_SHOVEL_MIN_SPEED_PERCENT  30
+#define FORKLIFT_SHOVEL_NUDGE_SPEED_PERCENT 45
+#define FORKLIFT_SHOVEL_NUDGE_DURATION_MS   180
 #define FORKLIFT_SHOVEL_SERVO_INVERT_DIRECTION false
 
 #endif // _BOARD_CONFIG_H_
